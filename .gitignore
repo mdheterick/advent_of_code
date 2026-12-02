@@ -2,3 +2,5 @@ node_modules/
 bun.lockb
 env.ts
 *.input.txt
+target/
+Cargo.lock
