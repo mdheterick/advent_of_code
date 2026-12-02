@@ -1,6 +1,6 @@
 import { session } from "./env";
 
-export async function fetchInput(year: number, day: number) {
+export async function fetchInput(year: number, day: number): Promise<string> {
     const saved = Bun.file(`${year}_${day}.input.txt`);
     if (await saved.exists()) {
         console.log("Input read from local file");

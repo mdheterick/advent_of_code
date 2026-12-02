@@ -3,6 +3,7 @@ use std::io;
 
 use std::collections::HashMap;
 
+#[allow(dead_code)]
 fn example_input() -> io::Result<String> {
     Ok("57
 57
