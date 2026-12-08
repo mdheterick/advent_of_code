@@ -167,3 +167,91 @@ export function bisectSearch(test: (search: number) => boolean, max: number, min
     }
     throw new Error("Search failed");
 }
+
+function argMax(indicies: Array<number>, func: (n: number) => number) {
+    let max = Number.NEGATIVE_INFINITY;
+    let maxIndex = -1;
+    for (const index of indicies) {
+        const val = func(index);
+        console.log("argmax", indicies, index, val)
+        if (val > max) {
+            max = val;
+            maxIndex = index;
+        }
+    }
+    return maxIndex;
+}
+
+type Equation = Record<string, number> & {"=": number};
+
+export function gaussElimination(equations: Array<Equation>) {
+    const _eq = structuredClone(equations);
+    let m = _eq.length;
+    const keys = new Set<string>();
+    _eq.forEach(e => {
+        Object.keys(e).forEach(ek => {
+            keys.add(ek);
+        });
+    });
+    keys.delete("=");
+    const keySeq = Array.from(keys);
+    keySeq.push("=");
+    let n = keySeq.length;
+    let h = 0;
+    let k = 0;
+    const A = (_i: number, _j: number) => {
+        return _eq[_i][keySeq[_j]] ?? 0;
+    }
+    const swapRows = (_a: number, _b: number) => {
+        const tmp = _eq[_a];
+        _eq[_a] = _eq[_b];
+        _eq[_b] = tmp;
+    }
+    while (h < m && k < n) {
+        let iMax = h;
+        for (let i = h + 1; i < m; i++) {
+            if (Math.abs(A(i, k)) > Math.abs(A(iMax, k))) {
+                iMax = i;
+            }
+        }
+        if (Math.abs(A(iMax, k)) <= 1e-10) {
+            k++;
+            continue;
+        }
+        swapRows(h, iMax);
+        const pivot = A(h, k);
+        for (let j = k; j < n; j++) {
+            _eq[h][keySeq[j]] = A(h, j) / pivot;
+        }
+        for (let i = 0; i < m; i++) {
+            if (i === h) continue;
+            const f = A(i, k);
+            if (Math.abs(f) > 1e-10) {
+                for (let j = k; j < n; j++) {
+                    _eq[i][keySeq[j]] = A(i, j) - A(h, j) * f;
+                }
+            }
+        }
+        h++;
+        k++;
+    }
+    // for (let i = 0; i < _eq.length; i++) {
+    //     let row = "";
+    //     for (let j = 0; j < n; j++) {
+    //         row += `  ${A(i, j)}`;
+    //     }
+    //     console.log(row);
+    // }
+    // console.table(_eq, keySeq)
+    return _eq;
+}
+
+export function extractFromRowReduced(equations: Array<Equation>, target: string) {
+    const relevantEquations = equations.filter(e => Math.abs(e[target]) > 1e-10);
+    if (relevantEquations.length !== 1) {
+        console.log(relevantEquations)
+        throw new Error ("Not equipped to handle this yet");
+    }
+    const e = relevantEquations[0];
+    return e["="] / e[target];
+}
