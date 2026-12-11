@@ -255,3 +255,17 @@ export function extractFromRowReduced(equations: Array<Equation>, target: string
     const e = relevantEquations[0];
     return e["="] / e[target];
 }
+
+let debugFile = null;
+let writer: any = null; 
+export function debug(val: string) {
+    if (!writer) {
+        debugFile = Bun.file("debug.txt");
+        writer = debugFile.writer();
+    }
+    writer?.write(val);
+}
+
+export async function endDebug() {
+    await writer?.end();
+}

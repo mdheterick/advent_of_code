@@ -4,3 +4,4 @@ env.ts
 *.input.txt
 target/
 Cargo.lock
+debug.txt
