@@ -168,20 +168,6 @@ export function bisectSearch(test: (search: number) => boolean, max: number, min
     throw new Error("Search failed");
 }
 
-function argMax(indicies: Array<number>, func: (n: number) => number) {
-    let max = Number.NEGATIVE_INFINITY;
-    let maxIndex = -1;
-    for (const index of indicies) {
-        const val = func(index);
-        console.log("argmax", indicies, index, val)
-        if (val > max) {
-            max = val;
-            maxIndex = index;
-        }
-    }
-    return maxIndex;
-}
-
 type Equation = Record<string, number> & {"=": number};
 
 export function gaussElimination(equations: Array<Equation>) {
@@ -268,4 +254,30 @@ export function debug(val: string) {
 
 export async function endDebug() {
     await writer?.end();
+}
+
+export class BucketQueue<T> {
+    buckets: T[][] = [];
+    minPriority: number = Infinity;
+    size: number = 0;
+
+    push(priority: number, item: T) {
+        if (!this.buckets[priority]) {
+            this.buckets[priority] = [];
+        }
+        this.buckets[priority].push(item);
+        if (priority < this.minPriority) {
+            this.minPriority = priority;
+        }
+        this.size++;
+    }
+
+    pop() {
+        if (this.size === 0) return undefined;
+        while (!this.buckets[this.minPriority] || this.buckets[this.minPriority].length === 0) {
+            this.minPriority++;
+        }
+        this.size--;
+        return this.buckets[this.minPriority].pop()!;
+    }
 }

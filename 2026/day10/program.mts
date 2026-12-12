@@ -1,5 +1,5 @@
 import { fetchInput } from "../../fetchInput.js";
-import { Coordinate, memoise, product, sum } from "../../utils.js";
+import { BucketQueue, Coordinate, memoise, product, sum } from "../../utils.js";
 
 const data = await fetchInput(2026, 10);
 
@@ -68,26 +68,24 @@ class Node extends Coordinate {
 }
 
 type SingleSearchNode = {node: Node, cost: number};
-type BroadcastSearchNode = {state: string, cost: number, sequence: string, fitness: number};
+type BroadcastSearchNode = {state: string, cost: number, fitness: number};
 
 class Region {
     grid: Node[][];
-    robotShelterMap: Map<Node, Node>;
     constructor(data: string) {
         this.grid = Coordinate.createGrid(data, (x, y, char) => new Node(x, y, char));
         this.grid.flat().forEach(n => n.calculateEdges(this.grid));
-        this.robotShelterMap = new Map();
     }
 
     solveIndividual(robot: Node) {
         const queue: Array<SingleSearchNode> = [{node: robot, cost: 0}];
         const seen = new Set();
-        seen.add(robot); // grid has loops?
+        seen.add(robot);
         let retCost = null;
         while (queue.length) {
             const {node, cost} = queue.shift()!;
             if (node.value === "@" && retCost === null) {
-                this.robotShelterMap.set(robot, node);
+                // continue searching after goal has been reached so that all tiles are costed for part 2
                 retCost = cost;
             }
             for (const dir of directions) {
@@ -104,8 +102,7 @@ class Region {
 
     solvePart1() {
         // start from shelter so can calculate the cost of each other node from the shelter
-        // So part 2 can use aggregate distance from shelter as fitness heuristic
-        // Too greedy to find optimal solution, but finds an upper bound
+        // So part 2 can use distance from shelter as fitness heuristic
         const robots = this.grid.flat().filter(n => n.value === "S");
         robots.forEach(r => (r.cost = 0));
         return sum(robots.map(r => this.solveIndividual(r)))
@@ -120,19 +117,22 @@ class Region {
         });
         const _calcFitness = (state: string) => {
             const nodes = uncalcState(state);
-            return sum(nodes.map((n, i) => {
+            // A* heuristic based off worst distance to shelter (minimum number of steps a robot to have a chance to reach goal)
+            return Math.max(...nodes.map(n => {
                 return n.cost;
             }));
         }
-        const calcFitness = memoise(_calcFitness);
-        const queue: Array<BroadcastSearchNode> = [{state: calcState(robots), cost: 0, sequence: "", fitness: calcFitness(calcState(robots))}];
-        let seen = new Set();
-        seen.add(calcState(robots));
-        while (queue.length) {
-            const {state, cost, sequence, fitness} = queue.shift()!;
+        const calcFitness: typeof _calcFitness = memoise(_calcFitness);
+        const queue = new BucketQueue<BroadcastSearchNode>();
+        const initialFitness = calcFitness(calcState(robots));
+        queue.push(initialFitness, {state: calcState(robots), cost: 0, fitness: initialFitness})
+        let seen = new Map<string, number>();
+        seen.set(calcState(robots), 0);
+        while (queue.size) {
+            const {state, cost} = queue.pop()!;
+            if (cost > seen.get(state)!) continue;
             const nodes = uncalcState(state);
             if (nodes.every(n => n.value === "S")) {
-                console.log(cost, sequence, state);
                 return cost;
             }
             for (const dir of directions) {
@@ -145,15 +145,14 @@ class Region {
                         return step;
                     });
                     const nextState = calcState(next);
-                    if (!seen.has(nextState)) {
-                        seen.add(nextState);
-                        queue.push({state: nextState, cost: cost + 1, sequence: sequence + dir.action, fitness: 3 * (cost + 1) + calcFitness(nextState)});
+                    const nextCost = cost + 1;
+                    if (nextCost < (seen.get(nextState) ?? Number.MAX_SAFE_INTEGER)) {
+                        seen.set(nextState, nextCost);
+                        const nextFitness = nextCost + calcFitness(nextState)
+                        queue.push(nextFitness, {state: nextState, cost: nextCost, fitness: nextFitness});
                     }
                 }
             }
-            queue.sort((a, b) => {
-                return a.fitness - b.fitness;
-            })
         }
     }
 }
@@ -164,9 +163,3 @@ const regions = regionsData.map(r => new Region(r));
 console.log("Part 1", product(regions.map(r => r.solvePart1())));
 
 console.log("Part 2", product(regions.map(r => r.solveBroadcast())));
-
-// console.log(regions[0].solveBroadcast()) // 31
-// console.log(regions[1].solveBroadcast()) // 26
-// console.log(regions[2].solveBroadcast()) // 28
-// console.log(regions[3].solveBroadcast()) // 64
-// console.log(regions[4].solveBroadcast()) // 537
